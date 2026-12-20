@@ -88,6 +88,8 @@ if [ -f "$INI" ]; then
     sed -i '' 's/gameplayUnlockAllShortcuts=false/gameplayUnlockAllShortcuts=true/'   "$INI"
     sed -i '' 's/gameplayUnlockAllFreelancerMasteries=false/gameplayUnlockAllFreelancerMasteries=true/' "$INI"
     sed -i '' 's/getDefaultSuits=false/getDefaultSuits=true/'                         "$INI"
+    # Peacock 8.11+ default BACKEND crashes /oauth/token when no Steam ticket is sent (auth-proxy sends none)
+    sed -i '' 's/^steamAuthenticationMethod=.*/steamAuthenticationMethod=OFFICIAL/'   "$INI"
     ok "All items and shortcuts unlocked"
 fi
 
@@ -222,9 +224,10 @@ curl -s -X POST "http://127.0.0.1:3000/oauth/token" \
     --data-urlencode "pId=${PROFILE_UUID}" \
     --data-urlencode "locale=en-US" \
     --data-urlencode "rgn=EXAN" > /dev/null 2>&1
-sleep 2
 
 PROFILE_FILE="$PEACOCK_DIR/userdata/users/${PROFILE_UUID}.json"
+# Peacock saves the profile after an online entitlement lookup, which can take several seconds
+for _ in $(seq 15); do [ -f "$PROFILE_FILE" ] && break; sleep 1; done
 if [ -f "$PROFILE_FILE" ]; then
     python3 "$DIR/tools/setup-profile.py" "$PROFILE_FILE" && ok "Profile set up with all DLCs"
 else
