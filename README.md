@@ -153,6 +153,6 @@ After installation, Peacock is downloaded into `Peacock/` and your SSL certifica
 
 This repository contains shell, JavaScript, and Python source. The installer downloads the Peacock release separately.
 
-**VirusTotal scan:** *(add link after uploading)*
+**VirusTotal scan:** [v1.6 scan results](https://www.virustotal.com/gui/file/9a09021868bc219506fcb888aa60bbdd49b785a14c052ad27a121d050d7f3936/detection). The scanned zip is the source of commit `e4a6744` (SHA-256 `9a09021868bc219506fcb888aa60bbdd49b785a14c052ad27a121d050d7f3936`). To rebuild it yourself, run `git archive --format=zip --prefix=peacock-mac-hitman/ -o check.zip e4a6744` and compare with `shasum -a 256 check.zip`.
 
 > This project is for personal offline use only. You must own Hitman WOA on Steam to use this.
