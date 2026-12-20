@@ -57,8 +57,8 @@ echo ""
 echo "[3] SSL certificate trust"
 if security find-certificate -c "Hitman Peacock CA" /Library/Keychains/System.keychain >/dev/null 2>&1; then
     ok "CA certificate in System Keychain"
-    TRUST=$(security dump-trust-settings -d 2>/dev/null | grep -A5 "Hitman Peacock" | grep "ssl" | head -1)
-    if [ -n "$TRUST" ]; then
+    # Ask macOS to evaluate the server cert against system trust (old grep for "ssl" never matched "SSL")
+    if security verify-cert -c "$DIR/ssl/hitman-server.crt" -p ssl -s auth.hitman.io -q >/dev/null 2>&1; then
         ok "Certificate trusted for SSL"
     else
         warn "Certificate found but SSL trust not confirmed — may need reinstall"
