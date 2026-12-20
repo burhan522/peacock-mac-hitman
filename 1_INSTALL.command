@@ -233,8 +233,7 @@ if [ -f "$PROFILE_FILE" ]; then
 else
     printf "   ${YL}⚠️  Profile will be created on first game launch${NC}\n"
 fi
-kill $PEACOCK_PID 2>/dev/null
-sleep 1
+kill $PEACOCK_PID 2>/dev/null; wait $PEACOCK_PID 2>/dev/null  # wait reaps it quietly (no "Terminated" line)
 
 # ── 7. Download thumbnails ──────────────────────────────
 step "7/7" "Downloading thumbnails (background)"
@@ -276,7 +275,7 @@ echo "║  1.  Double-click  2_START.command                  ║"
 echo "║  2.  Enter admin password                           ║"
 echo "║  3.  Launch Hitman WOA                              ║"
 echo "║                                                      ║"
-echo "║  This script never needs to run again!              ║"
+echo "║  Run this again only to update Peacock.             ║"
 echo "╚══════════════════════════════════════════════════════╝"
 printf "${NC}\n"
 read -p "Press Enter to exit..."
