@@ -6,3 +6,5 @@ ssl/
 .DS_Store
 .pids
 upload-to-github.command
+Peacock-old/
+Peacock-new/

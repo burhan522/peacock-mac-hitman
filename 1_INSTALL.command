@@ -5,7 +5,7 @@
 # ══════════════════════════════════════════════════════
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
-PEACOCK_VER="8.8.1"
+PEACOCK_VER="8.11.0"
 PEACOCK_DIR="$DIR/Peacock"
 SSL_DIR="$DIR/ssl"
 CFG="$DIR/.config.json"
@@ -45,25 +45,39 @@ ok "Node.js $($NODE --version) — $NODE"
 
 # ── 2. Download Peacock ────────────────────────────────
 step "2/7" "Downloading Peacock v${PEACOCK_VER}"
-if [ -d "$PEACOCK_DIR" ] && [ -f "$PEACOCK_DIR/chunk0.js" ]; then
-    ok "Peacock already present — skipped"
+# Installs before v1.5 have no .version file, so they count as outdated and get upgraded
+if [ -f "$PEACOCK_DIR/chunk0.js" ] && [ "$(cat "$PEACOCK_DIR/.version" 2>/dev/null)" = "$PEACOCK_VER" ]; then
+    ok "Peacock v${PEACOCK_VER} already present — skipped"
 else
-    mkdir -p "$PEACOCK_DIR"
+    NEW_DIR="$DIR/Peacock-new"
+    rm -rf "$NEW_DIR"; mkdir -p "$NEW_DIR"
     echo "   Downloading (~80 MB)..."
-    curl -L --progress-bar \
+    curl -fL --progress-bar \
         -o "$DIR/peacock-tmp.zip" \
-        "https://github.com/thepeacockproject/Peacock/releases/download/v${PEACOCK_VER}/Peacock-v${PEACOCK_VER}-linux.zip"
-    [ $? -ne 0 ] && fail "Download failed. Check your internet connection."
+        "https://github.com/thepeacockproject/Peacock/releases/download/v${PEACOCK_VER}/Peacock-v${PEACOCK_VER}-linux.zip" \
+        || fail "Download failed. Check your internet connection."
     echo "   Extracting..."
-    unzip -q "$DIR/peacock-tmp.zip" -d "$PEACOCK_DIR"
-    # Peacock zips contain a subfolder — flatten if needed
-    INNER=$(ls "$PEACOCK_DIR" | head -1)
-    if [ -d "$PEACOCK_DIR/$INNER" ] && [ -f "$PEACOCK_DIR/$INNER/chunk0.js" ]; then
-        mv "$PEACOCK_DIR/$INNER/"* "$PEACOCK_DIR/" 2>/dev/null
-        rmdir "$PEACOCK_DIR/$INNER" 2>/dev/null
-    fi
+    unzip -q "$DIR/peacock-tmp.zip" -d "$NEW_DIR" || fail "Extraction failed — zip may be corrupt."
     rm -f "$DIR/peacock-tmp.zip"
-    ok "Peacock installed"
+    # Peacock zips contain a subfolder — flatten if needed
+    INNER=$(ls "$NEW_DIR" | head -1)
+    if [ -d "$NEW_DIR/$INNER" ] && [ -f "$NEW_DIR/$INNER/chunk0.js" ]; then
+        mv "$NEW_DIR/$INNER/"* "$NEW_DIR/" 2>/dev/null
+        rmdir "$NEW_DIR/$INNER" 2>/dev/null
+    fi
+    [ -f "$NEW_DIR/chunk0.js" ] || fail "Downloaded Peacock is missing chunk0.js"
+    if [ -d "$PEACOCK_DIR" ]; then
+        echo "   Upgrading — keeping your profile and images..."
+        pkill -f "chunk0.js" 2>/dev/null; sleep 1
+        for keep in userdata images; do
+            [ -e "$PEACOCK_DIR/$keep" ] && rm -rf "$NEW_DIR/$keep" && mv "$PEACOCK_DIR/$keep" "$NEW_DIR/"
+        done
+        # Old copy kept as a backup until the next upgrade
+        rm -rf "$DIR/Peacock-old"; mv "$PEACOCK_DIR" "$DIR/Peacock-old"
+    fi
+    mv "$NEW_DIR" "$PEACOCK_DIR"
+    echo "$PEACOCK_VER" > "$PEACOCK_DIR/.version"
+    ok "Peacock v${PEACOCK_VER} installed"
 fi
 
 # ── 3. Configure Peacock ────────────────────────────────
@@ -197,7 +211,7 @@ fi
 # Start Peacock briefly to create profile
 cd "$PEACOCK_DIR"
 PORT=3000 "$NODE" chunk0.js >> peacock-install.log 2>&1 &
-PPID=$!
+PEACOCK_PID=$!
 echo "   Waiting for Peacock..."
 sleep 4
 
@@ -216,7 +230,7 @@ if [ -f "$PROFILE_FILE" ]; then
 else
     printf "   ${YL}⚠️  Profile will be created on first game launch${NC}\n"
 fi
-kill $PPID 2>/dev/null
+kill $PEACOCK_PID 2>/dev/null
 sleep 1
 
 # ── 7. Download thumbnails ──────────────────────────────

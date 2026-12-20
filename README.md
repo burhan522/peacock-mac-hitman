@@ -16,8 +16,11 @@ Peacock is an open-source server emulator that replaces IOI's online servers loc
 
 - macOS 12 or later
 - [Node.js](https://nodejs.org) (LTS version) — download and install before running
+- Python 3 (`python3` on `PATH`) for profile setup and diagnostics
 - Hitman World of Assassination (Steam, native Mac version)
 - Internet connection for the one-time installation (~80 MB download)
+
+The scripts use the Node.js and Python standard libraries. There are no npm or pip packages to install for this repository.
 
 ---
 
@@ -27,7 +30,7 @@ Peacock is an open-source server emulator that replaces IOI's online servers loc
 Double-click **`1_INSTALL.command`**
 
 The installer will automatically:
-- Download Peacock v8.8.1
+- Download Peacock v8.11.0
 - Generate a private SSL certificate for `*.hitman.io`
 - Add the certificate to your macOS System Keychain
 - Redirect Hitman's domains to localhost via `/etc/hosts`
@@ -127,6 +130,8 @@ Peacock-Mac/
 
 After installation, Peacock is downloaded into `Peacock/` and your SSL certificate is stored in `ssl/`. Your unique player ID is saved in `.config.json`.
 
+**Updating Peacock:** pull the latest version of this repo and run `1_INSTALL.command` again. It upgrades Peacock in place and keeps your profile (`Peacock/userdata/`) and images. The previous version is kept in `Peacock-old/` as a backup.
+
 ---
 
 ## Uninstall
@@ -146,7 +151,7 @@ After installation, Peacock is downloaded into `Peacock/` and your SSL certifica
 
 ## Security & transparency
 
-This package contains only shell scripts (`.command`) and JavaScript (`.js`) files — no compiled binaries. You can read every line of code before running it.
+This repository contains shell, JavaScript, and Python source. The installer downloads the Peacock release separately.
 
 **VirusTotal scan:** *(add link after uploading)*
 
