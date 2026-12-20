@@ -63,7 +63,7 @@ else
     INNER=$(ls "$NEW_DIR" | head -1)
     if [ -d "$NEW_DIR/$INNER" ] && [ -f "$NEW_DIR/$INNER/chunk0.js" ]; then
         mv "$NEW_DIR/$INNER/"* "$NEW_DIR/" 2>/dev/null
-        rmdir "$NEW_DIR/$INNER" 2>/dev/null
+        rm -rf "$NEW_DIR/$INNER"  # only dotfiles like .nvmrc remain, which * skips
     fi
     [ -f "$NEW_DIR/chunk0.js" ] || fail "Downloaded Peacock is missing chunk0.js"
     if [ -d "$PEACOCK_DIR" ]; then
@@ -78,6 +78,13 @@ else
     mv "$NEW_DIR" "$PEACOCK_DIR"
     echo "$PEACOCK_VER" > "$PEACOCK_DIR/.version"
     ok "Peacock v${PEACOCK_VER} installed"
+fi
+# Peacock's menu text — the Mac game can't load Peacock's dynamic resources, so auth-proxy.js serves these strings instead
+if [ ! -f "$PEACOCK_DIR/locale.json" ]; then
+    curl -fsL -o "$PEACOCK_DIR/locale.json" \
+        "https://raw.githubusercontent.com/thepeacockproject/Peacock/v${PEACOCK_VER}/resources/locale.json" \
+        && ok "Peacock menu text downloaded" \
+        || { rm -f "$PEACOCK_DIR/locale.json"; printf "   ${YL}⚠️  Could not download Peacock menu text — menus will show UI_PEACOCK_... labels${NC}\n"; }
 fi
 
 # ── 3. Configure Peacock ────────────────────────────────

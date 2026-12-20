@@ -123,7 +123,7 @@ Peacock-Mac/
 ├── 3_DIAGNOSE.command  ← Run if something doesn't work
 ├── STOP.command        ← Stop all servers
 └── tools/
-    ├── auth-proxy.js        ← Injects JWT tokens into game requests
+    ├── auth-proxy.js        ← Injects JWT tokens, fills in Peacock menu text
     ├── https-proxy.js       ← SSL termination proxy
     └── setup-profile.py     ← Sets DLC IDs in player profile
 ```
