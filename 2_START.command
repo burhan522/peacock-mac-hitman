@@ -23,6 +23,8 @@ fail() { printf "${RD}❌ $1${NC}\n"; read -p "Press Enter to exit..."; exit 1; 
 [ -f "$PEACOCK_DIR/chunk0.js" ] || fail "Peacock not found. Run 1_INSTALL.command first!"
 [ -f "$DIR/tools/auth-proxy.js" ] || fail "auth-proxy.js missing. Reinstall needed."
 [ -f "$CFG" ] || fail "Config missing. Run 1_INSTALL.command first!"
+openssl x509 -checkend 1209600 -noout -in "$DIR/ssl/hitman-server.crt" >/dev/null 2>&1 \
+    || printf "${YL}⚠️  SSL certificate expires within 14 days — run 1_INSTALL.command again to renew it.${NC}\n\n"
 
 # Find Node.js
 NODE=""
@@ -48,7 +50,7 @@ sudo -v || fail "Wrong admin password."
 echo ""
 printf "${YL}[1/3] Starting Peacock...${NC}\n"
 cd "$PEACOCK_DIR"
-PORT=3000 "$NODE" chunk0.js >> peacock.log 2>&1 &
+HOST=127.0.0.1 PORT=3000 "$NODE" chunk0.js >> peacock.log 2>&1 &
 P1=$!
 sleep 2
 kill -0 $P1 2>/dev/null || fail "Peacock failed to start. Log: $PEACOCK_DIR/peacock.log"

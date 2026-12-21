@@ -128,7 +128,7 @@ Peacock-Mac/
     └── setup-profile.py     ← Sets DLC IDs in player profile
 ```
 
-After installation, Peacock is downloaded into `Peacock/` and your SSL certificate is stored in `ssl/`. Your unique player ID is saved in `.config.json`.
+After installation, Peacock is downloaded into `Peacock/` and your SSL certificate is stored in `ssl/` (the CA signing key is deleted, see Security below). Your unique player ID is saved in `.config.json`.
 
 **Updating Peacock:** pull the latest version of this repo and run `1_INSTALL.command` again. It upgrades Peacock in place and keeps your profile (`Peacock/userdata/`) and images. The previous version is kept in `Peacock-old/` as a backup.
 
@@ -153,6 +153,9 @@ After installation, Peacock is downloaded into `Peacock/` and your SSL certifica
 ## Security & transparency
 
 This repository contains shell, JavaScript, and Python source. The installer downloads the Peacock release separately.
+
+- **Local only:** Peacock and both proxies listen on `127.0.0.1`, so other devices on your network can't reach them, and the macOS firewall doesn't need to be changed.
+- **No reusable CA key:** macOS trusts the "Hitman Peacock CA" for HTTPS, so the installer deletes the CA's private key (`ssl/hitman-ca.key`) as soon as it has signed the `*.hitman.io` certificate. Nobody can use it later to forge a certificate for another website. The certificate is valid for 397 days. `2_START.command` warns 14 days before it expires; run `1_INSTALL.command` again to renew it. That creates a new CA, replaces the old one in Keychain, and deletes the new key too.
 
 **VirusTotal scan:** [v1.6 scan results](https://www.virustotal.com/gui/file/9a09021868bc219506fcb888aa60bbdd49b785a14c052ad27a121d050d7f3936/detection). The scanned zip is the source of commit `e4a6744` (SHA-256 `9a09021868bc219506fcb888aa60bbdd49b785a14c052ad27a121d050d7f3936`). To rebuild it yourself, run `git archive --format=zip --prefix=peacock-mac-hitman/ -o check.zip e4a6744` and compare with `shasum -a 256 check.zip`.
 

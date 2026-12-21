@@ -34,6 +34,7 @@ echo "[1] Installation"
 [ -f "$DIR/Peacock/chunk0.js" ] && ok "Peacock downloaded" || fail "Peacock not found — run 1_INSTALL.command"
 [ -f "$DIR/.config.json" ]      && ok ".config.json exists" || fail ".config.json missing — run 1_INSTALL.command"
 [ -f "$DIR/ssl/hitman-ca.crt" ] && ok "SSL certificate exists" || fail "SSL certificate missing — run 1_INSTALL.command"
+[ -f "$DIR/ssl/hitman-ca.key" ] && warn "CA signing key still on disk — run 1_INSTALL.command again to delete it"
 [ -f "$DIR/tools/auth-proxy.js" ] && ok "auth-proxy.js exists" || fail "tools/auth-proxy.js missing"
 echo ""
 
@@ -84,24 +85,14 @@ if [ -f "$DIR/ssl/hitman-server.crt" ]; then
 fi
 echo ""
 
-# ── 4. Firewall ─────────────────────────────────────────
-echo "[4] macOS Firewall"
-FW=/usr/libexec/ApplicationFirewall/socketfilterfw
-FW_STATE=$(sudo "$FW" --getglobalstate 2>/dev/null)
-if echo "$FW_STATE" | grep -q "disabled\|State = 0"; then
-    ok "Firewall disabled — no issue"
-elif [ -n "$NODE" ]; then
-    warn "Firewall is enabled — checking if Node.js is allowed..."
-    BLOCKED=$(sudo "$FW" --listapps 2>/dev/null | grep -B1 "Block" | grep "$NODE")
-    if [ -n "$BLOCKED" ]; then
-        fail "Node.js is BLOCKED by firewall — proxies start but game can't reach them"
-        echo "      Fix: sudo $FW --unblock \"$NODE\""
-        echo "      Or: System Settings → Network → Firewall → Node.js → Allow"
-    else
-        ok "Node.js allowed in firewall"
-    fi
+# ── 4. Network exposure ─────────────────────────────────
+echo "[4] Network exposure"
+# netstat, not lsof: the proxies run as root and non-root lsof can't see their sockets
+EXPOSED=$(netstat -an -p tcp 2>/dev/null | awk '$6=="LISTEN" && $4 ~ /[.:](80|443|3000)$/ && $4 !~ /^127\.0\.0\.1[.:]/ {print $4}' | sort -u | tr '\n' ' ')
+if [ -n "$EXPOSED" ]; then
+    fail "Servers reachable from other devices: $EXPOSED — update this repo and restart 2_START.command"
 else
-    warn "Firewall enabled but Node.js path unknown — check manually"
+    ok "Servers only accept connections from this Mac (127.0.0.1) — firewall not involved"
 fi
 echo ""
 
@@ -172,8 +163,9 @@ d=json.load(open('$PROFILE'))
 dlcs=d.get('Extensions',{}).get('entP',[])
 print(len(dlcs))
 " 2>/dev/null || echo "?")
-        info "DLCs in profile: $DLC_COUNT (should be 35)"
-        [ "$DLC_COUNT" = "35" ] && ok "All 35 DLCs configured" || warn "DLC count is $DLC_COUNT, expected 35"
+        WANT=$(python3 -c "import ast,re;print(len(ast.literal_eval(re.search(r'DLC_IDS = (\[.*?\])',open('$DIR/tools/setup-profile.py').read(),re.S).group(1))))")
+        info "DLCs in profile: $DLC_COUNT (should be $WANT)"
+        [ "$DLC_COUNT" = "$WANT" ] && ok "All $WANT DLCs configured" || warn "DLC count is $DLC_COUNT, expected $WANT — stop servers, then: python3 tools/setup-profile.py \"$PROFILE\""
     else
         warn "Profile file not found — will be created on first game launch"
     fi

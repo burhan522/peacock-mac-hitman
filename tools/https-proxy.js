@@ -22,7 +22,7 @@ https.createServer(opts, (req, res) => {
         pr.write(Buffer.concat(body))
         pr.end()
     })
-}).listen(443, "0.0.0.0", () => console.log("[HTTPS-Proxy] :443 → :80"))
+}).listen(443, "127.0.0.1", () => console.log("[HTTPS-Proxy] :443 → :80"))
  .on("error", (e) => {
     console.error("[HTTPS-Proxy] Failed to start:", e.message)
     process.exit(1)
