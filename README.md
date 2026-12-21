@@ -2,7 +2,7 @@
 
 Run Hitman World of Assassination **completely offline** on macOS using [Peacock](https://github.com/thepeacockproject/Peacock) — the community server emulator.
 
-No IOI account needed. All missions, elusive targets, and escalations available permanently. All items unlocked from the start.
+No IOI account needed. All missions, elusive targets, and escalations available permanently. All items unlocked from the start. All locations (H1, H2, H3) playable without Access Passes.
 
 ---
 
@@ -54,7 +54,8 @@ Keep the Terminal window open while playing. Close it with **Ctrl+C** when done.
 
 | Feature | Status |
 |---|---|
-| All story missions (H1, H2, H3) | ✅ |
+| All story missions (H1, H2, H3) | ✅ No Access Pass needed |
+| All DLC locations (New York, Haven, etc.) | ✅ No Access Pass needed |
 | All elusive targets — permanently | ✅ |
 | All escalation contracts | ✅ |
 | All weapons & equipment | ✅ Unlocked from start |
