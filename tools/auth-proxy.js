@@ -90,5 +90,5 @@ authenticate().then(() => {
             proxyReq.write(body)
             proxyReq.end()
         })
-    }).listen(80, "0.0.0.0", () => console.log("[Auth-Proxy] :80 → Peacock :3000"))
+    }).listen(80, "127.0.0.1", () => console.log("[Auth-Proxy] :80 → Peacock :3000"))
 }).catch(e => { console.error("[Auth-Proxy] FEHLER:", e.message); process.exit(1) })

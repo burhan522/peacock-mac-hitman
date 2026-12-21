@@ -103,21 +103,27 @@ fi
 # ── 4. Create SSL certificate ───────────────────────────
 step "4/7" "Creating SSL certificate for *.hitman.io"
 mkdir -p "$SSL_DIR"
-# macOS rejects TLS certs with validity > 398 days — auto-regen if old cert exceeds limit
-if [ -f "$SSL_DIR/hitman-server.crt" ]; then
-    NB=$(openssl x509 -startdate -noout -in "$SSL_DIR/hitman-server.crt" 2>/dev/null | cut -d= -f2)
-    NA=$(openssl x509 -enddate   -noout -in "$SSL_DIR/hitman-server.crt" 2>/dev/null | cut -d= -f2)
+CRT="$SSL_DIR/hitman-server.crt"
+# Regenerate when missing, expiring within 30 days, or valid > 398 days (macOS rejects those)
+NEED_CERT=""
+if [ ! -f "$CRT" ] || [ ! -f "$SSL_DIR/hitman-server.key" ] || [ ! -f "$SSL_DIR/hitman-ca.crt" ]; then
+    NEED_CERT=1
+elif ! openssl x509 -checkend 2592000 -noout -in "$CRT" >/dev/null 2>&1; then
+    printf "   ${YL}⚠️  Certificate expires within 30 days — renewing...${NC}\n"; NEED_CERT=1
+else
+    NB=$(openssl x509 -startdate -noout -in "$CRT" 2>/dev/null | cut -d= -f2)
+    NA=$(openssl x509 -enddate   -noout -in "$CRT" 2>/dev/null | cut -d= -f2)
     S=$(date -j -f "%b %e %H:%M:%S %Y %Z" "$NB" +%s 2>/dev/null)
     E=$(date -j -f "%b %e %H:%M:%S %Y %Z" "$NA" +%s 2>/dev/null)
     VDAYS=$(( (E - S) / 86400 ))
     if [ "$VDAYS" -gt 398 ]; then
-        printf "   ${YL}⚠️  Old cert has ${VDAYS}-day validity — macOS blocks > 398 days. Regenerating...${NC}\n"
-        rm -f "$SSL_DIR/"*.crt "$SSL_DIR/"*.key "$SSL_DIR/"*.csr "$SSL_DIR/"*.srl
+        printf "   ${YL}⚠️  Old cert has ${VDAYS}-day validity — macOS blocks > 398 days. Regenerating...${NC}\n"; NEED_CERT=1
     fi
 fi
-if [ -f "$SSL_DIR/hitman-ca.crt" ]; then
-    ok "Certificate already present — skipped"
+if [ -z "$NEED_CERT" ]; then
+    ok "Certificate already present (valid until $(openssl x509 -enddate -noout -in "$CRT" | cut -d= -f2))"
 else
+    rm -f "$SSL_DIR/"*.crt "$SSL_DIR/"*.key "$SSL_DIR/"*.csr "$SSL_DIR/"*.srl
     openssl genrsa -out "$SSL_DIR/hitman-ca.key" 2048 2>/dev/null
     openssl req -new -x509 -days 3650 \
         -key "$SSL_DIR/hitman-ca.key" \
@@ -140,10 +146,18 @@ EXTEOF
         -in "$SSL_DIR/hitman-server.csr" \
         -CA "$SSL_DIR/hitman-ca.crt" \
         -CAkey "$SSL_DIR/hitman-ca.key" -CAcreateserial \
-        -out "$SSL_DIR/hitman-server.crt" \
+        -out "$CRT" \
         -extfile "$SSL_DIR/san.ext" -extensions SAN 2>/dev/null
     rm -f "$SSL_DIR/san.ext" "$SSL_DIR/hitman-server.csr"
+    [ -s "$CRT" ] || fail "Certificate creation failed (openssl)."
+    chmod 600 "$SSL_DIR/hitman-server.key"
     ok "Certificate created"
+fi
+# The CA is trusted for ALL websites, so its signing key must not stay on disk:
+# whoever copies it could issue a trusted cert for any site. Renewal makes a new CA instead.
+if [ -f "$SSL_DIR/hitman-ca.key" ]; then
+    rm -f "$SSL_DIR/hitman-ca.key" "$SSL_DIR/hitman-ca.srl"
+    ok "CA signing key deleted — it can't be used to forge certificates"
 fi
 
 # ── 5. Admin rights + /etc/hosts + Keychain ─────────────
@@ -151,21 +165,8 @@ step "5/7" "System setup (admin password required)"
 echo "   Required for:"
 echo "   • /etc/hosts  — redirect Hitman domains to localhost"
 echo "   • Keychain    — trust the SSL certificate"
-echo "   • Firewall    — allow Node.js to accept connections"
 echo ""
 sudo -v || fail "Wrong admin password."
-
-# Firewall: allow Node.js (otherwise proxies start but game can't connect)
-FW=/usr/libexec/ApplicationFirewall/socketfilterfw
-BLOCKED=$(sudo "$FW" --listapps 2>/dev/null | grep -B1 "Block" | grep "$NODE" | head -1)
-if [ -n "$BLOCKED" ]; then
-    sudo "$FW" --unblock "$NODE" 2>/dev/null
-    ok "Node.js unblocked in firewall"
-else
-    sudo "$FW" --add "$NODE" 2>/dev/null
-    sudo "$FW" --unblock "$NODE" 2>/dev/null
-    ok "Node.js allowed in firewall"
-fi
 
 # /etc/hosts
 MARKER="# Peacock Hitman WOA"
@@ -186,13 +187,21 @@ else
     ok "/etc/hosts configured"
 fi
 
-# Trust certificate
-if security find-certificate -c "Hitman Peacock CA" /Library/Keychains/System.keychain >/dev/null 2>&1; then
+# Trust certificate — replace any older "Hitman Peacock CA" so only the current one is trusted
+KC=/Library/Keychains/System.keychain
+CA_SHA=$(openssl x509 -in "$SSL_DIR/hitman-ca.crt" -noout -fingerprint -sha1 | cut -d= -f2 | tr -d :)
+OLD_CAS=$(security find-certificate -a -Z -c "Hitman Peacock CA" "$KC" 2>/dev/null | awk '/SHA-1 hash:/{print $3}')
+if echo "$OLD_CAS" | grep -qx "$CA_SHA" && [ "$(echo "$OLD_CAS" | grep -c .)" = 1 ]; then
     ok "SSL certificate already trusted"
 else
-    sudo security add-trusted-cert -d -r trustRoot -p ssl \
-        -k /Library/Keychains/System.keychain "$SSL_DIR/hitman-ca.crt"
-    ok "SSL certificate added to Keychain"
+    for h in $OLD_CAS; do
+        [ "$h" != "$CA_SHA" ] && sudo security delete-certificate -t -Z "$h" "$KC" >/dev/null 2>&1 && ok "Old Peacock CA removed from Keychain"
+    done
+    if ! echo "$OLD_CAS" | grep -qx "$CA_SHA"; then
+        sudo security add-trusted-cert -d -r trustRoot -p ssl -k "$KC" "$SSL_DIR/hitman-ca.crt" \
+            || fail "Could not add the certificate to Keychain."
+        ok "SSL certificate added to Keychain"
+    fi
 fi
 
 # ── 6. Create player profile ────────────────────────────
@@ -219,7 +228,7 @@ fi
 
 # Start Peacock briefly to create profile
 cd "$PEACOCK_DIR"
-PORT=3000 "$NODE" chunk0.js >> peacock-install.log 2>&1 &
+HOST=127.0.0.1 PORT=3000 "$NODE" chunk0.js >> peacock-install.log 2>&1 &
 PEACOCK_PID=$!
 echo "   Waiting for Peacock..."
 sleep 4
