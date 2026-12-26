@@ -141,7 +141,6 @@ After installation, Peacock is downloaded into `Peacock/` and your SSL certifica
 
 - [Peacock Project](https://github.com/thepeacockproject/Peacock) — the actual server emulator
 - [thepeacockproject.org](https://thepeacockproject.org) — documentation and wiki
-- This installer was built with [Claude Code](https://claude.ai/code) (Anthropic)
 
 ---
 
